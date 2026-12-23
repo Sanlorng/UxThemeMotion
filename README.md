@@ -1,8 +1,27 @@
 # UxThemeMotion
 
-Windows 桌面 C11 静态库，读取当前用户主题的动画参数。依赖 Windows SDK 和 UxTheme.lib。需要支持主题动画 API 的 Windows 8 或更新系统及可用的视觉主题。开发和验证环境为 VS 2026、x64、SDK 10.0.28000.0。
+Windows 桌面 C11 单头文件库，也提供可选静态库，读取当前用户主题的动画参数。依赖 Windows SDK 和 UxTheme.lib。需要支持主题动画 API 的 Windows 8 或更新系统及可用的视觉主题。开发和验证环境为 VS 2026、x64、SDK 10.0.28000.0。
 
-## 使用
+## 直接使用单头文件
+
+下载 [uxmotion.h](https://github.com/Sanlorng/UxThemeMotion/releases/download/snapshot/uxmotion.h) 或复制仓库根目录的同名文件。默认以 static inline 实现全部接口，可在多个 C 或 C++ 源文件中直接包含。无需编译本项目、运行目录生成脚本或链接 uxmotion.lib。MSVC 自动链接 Windows SDK 的 UxTheme.lib。
+
+```c
+#include "uxmotion.h"
+
+int main(void)
+{
+    DWORD ms;
+    HRESULT hr = ux_transition(L"BUTTON", 1, 1, 2, &ms);
+    if (FAILED(hr)) return 1;
+    printf("%lu ms\n", ms);
+    return 0;
+}
+```
+
+将示例保存为 example.c，在 Visual Studio 开发者命令提示符中运行 `cl /std:c11 example.c`。CMake 项目可通过 `add_subdirectory(UxThemeMotion)` 和 `target_link_libraries(your_target PRIVATE uxmotion_header_only)` 使用此模式。每个使用导出功能的编译单元可能各自包含一份控件数据表，若需共享可选择静态库。
+
+## 构建命令行工具和静态库
 
 Visual Studio 中直接打开本目录，或在带 CMake 的开发者 PowerShell 中运行
 
@@ -16,9 +35,9 @@ ctest --test-dir build -C Release --output-on-failure
 
 仓库不附带 JSON 样本。无参数运行时会根据本机主题在当前目录生成 animations.json 和 transitions.json。成功时替换同名文件。第二条查询向标准输出写入普通按钮从 normal 到 hot 的 durationMs，参数依次为类名、部件 ID、起始状态 ID 和结束状态 ID，取值见 vsstyle.h。退出码 0 表示成功，1 表示读取或写入失败，2 表示命令格式错误。
 
-## 库调用
+## 静态库与曲线查询示例
 
-CMake 使用 add_subdirectory(UxThemeMotion) 和 target_link_libraries(your_target PRIVATE uxmotion)。手工链接时加入 uxmotion.lib、UxTheme.lib，并使用与库匹配的 MSVC 运行库。
+CMake 使用 add_subdirectory(UxThemeMotion) 和 target_link_libraries(your_target PRIVATE uxmotion)。该目标会传递 UXMOTION_USE_STATIC 宏。手工链接时请在包含 uxmotion.h 前定义 UXMOTION_USE_STATIC，加入 uxmotion.lib、UxTheme.lib，并使用与库匹配的 MSVC 运行库。
 
 ```c
 #include "uxmotion.h"
@@ -69,7 +88,7 @@ C 接口为 ux_export_transitions_json(FILE *stream)。在 controls 中按 class
 
 - 0 表示 API 成功返回零毫秒。null 单元格表示该方向未取得时长。整个矩阵为 null 表示该部件没有成功返回的时长。opened 为 false 表示主题类无法打开。状态名为 null 时可按下标加一取得 ID。
 - durationCount 统计所有成功读取的单元格，包含对角线与零值。主题可能为多个部件返回相同的继承值。矩阵表示 API 查询结果，部分状态组合可能不会在实际交互中出现。
-- catalog.inc 来自 Windows SDK 10.0.28000.0 的 vsstyle.h 与 vssym32.h，含 41 个基础类、26 个 STYLE 别名及 3 个 Explorer 子类。每个已打开的部件查询 1 至 20 的全部有序状态对，20 是这份 SDK 中最大的状态枚举值。保留具名状态和成功返回的状态范围。未列入目录的应用自定义和私有主题类不在批量范围内。
+- uxmotion.h 内嵌的控件目录来自 Windows SDK 10.0.28000.0 的 vsstyle.h 与 vssym32.h，含 41 个基础类、26 个 STYLE 别名及 3 个 Explorer 子类。每个已打开的部件查询 1 至 20 的全部有序状态对，20 是这份 SDK 中最大的状态枚举值。保留具名状态和成功返回的状态范围。未列入目录的应用自定义和私有主题类不在批量范围内。
 - 可用 .\catalog.ps1 -Um 'Windows SDK 的 um 目录路径' 重建目录，然后重新编译。CTest 验证输出可解析、矩阵维度、有效值总数及按钮双向查询。
 
 ### 曲线与状态过渡的关系
@@ -86,5 +105,6 @@ transitions.json 中的 transitionTimingMap 为 null，表示没有获得从控�
 
 [固定预发布页](https://github.com/Sanlorng/UxThemeMotion/releases/tag/snapshot) 显示提交 SHA、CI 链接、主题数据对应的 Windows 版本和附件 SHA-256。main 最新提交通过构建和测试后，CI 会移动 snapshot 标签并更新同一页面。PR 和其他分支的构建不会修改预发布。
 
+- [独立头文件 uxmotion.h](https://github.com/Sanlorng/UxThemeMotion/releases/download/snapshot/uxmotion.h)
 - [Windows x64 工具、静态库和头文件](https://github.com/Sanlorng/UxThemeMotion/releases/download/snapshot/UxThemeMotion-windows-x64.zip)
 - [带系统版本的主题 JSON](https://github.com/Sanlorng/UxThemeMotion/releases/download/snapshot/UxThemeMotion-theme.zip)

@@ -78,6 +78,7 @@ jobs:
           theme=(packages/UxThemeMotion-theme-*)
           test "${#theme[@]}" -eq 1
           version=${theme[0]#packages/UxThemeMotion-theme-}
+          cp "$dist/uxmotion.h" uxmotion.h
           zip -j UxThemeMotion-windows-x64.zip "$dist"/{uxdump.exe,uxmotion.lib,uxmotion.h,README.md}
           zip -j UxThemeMotion-theme.zip "${theme[0]}/animations-$version.json" "${theme[0]}/transitions-$version.json"
           base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -91,7 +92,7 @@ jobs:
           **SHA-256**
 
           EOF
-          sha256sum UxThemeMotion-*.zip | sed 's/^/    /' >> notes.md
+          sha256sum UxThemeMotion-*.zip uxmotion.h | sed 's/^/    /' >> notes.md
       - name: Update snapshot tag, assets and release notes
         run: |
           set -euo pipefail
@@ -101,13 +102,13 @@ jobs:
           fi
           title="Snapshot · ${GITHUB_SHA:0:12}"
           if gh release view snapshot >/dev/null 2>&1; then
-            gh release upload snapshot UxThemeMotion-*.zip --clobber
+            gh release upload snapshot UxThemeMotion-*.zip uxmotion.h --clobber
             gh api --method PATCH "repos/$GH_REPO/git/refs/tags/snapshot" -f sha="$GITHUB_SHA" -F force=true --silent
             gh release edit snapshot --prerelease --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
           else
-            gh release create snapshot UxThemeMotion-*.zip --prerelease --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release create snapshot UxThemeMotion-*.zip uxmotion.h --prerelease --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
           fi
           test "$(gh api "repos/$GH_REPO/git/ref/tags/snapshot" --jq .object.sha)" = "$GITHUB_SHA"
           gh release view snapshot --json isPrerelease,assets,body | jq -e --arg sha "$GITHUB_SHA" '
             .isPrerelease and (.body | contains($sha)) and
-            ([.assets[].name] | sort == ["UxThemeMotion-theme.zip","UxThemeMotion-windows-x64.zip"])'
+            ([.assets[].name] | sort == ["UxThemeMotion-theme.zip","UxThemeMotion-windows-x64.zip","uxmotion.h"])'
