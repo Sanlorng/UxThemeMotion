@@ -1,0 +1,6 @@
+/build/
+/out/
+/.vs/
+
+/animations.json
+/transitions.json
