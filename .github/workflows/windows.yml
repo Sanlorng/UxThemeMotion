@@ -53,3 +53,61 @@ jobs:
           name: UxThemeMotion-theme-${{ steps.theme.outputs.tag }}
           path: theme/*.json
           if-no-files-found: error
+
+  snapshot:
+    name: Publish rolling snapshot
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: publish-snapshot
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Package verified artifacts
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --pattern 'UxThemeMotion-*' --dir packages
+          dist=packages/UxThemeMotion-windows-x64
+          theme=(packages/UxThemeMotion-theme-*)
+          test "${#theme[@]}" -eq 1
+          version=${theme[0]#packages/UxThemeMotion-theme-}
+          zip -j UxThemeMotion-windows-x64.zip "$dist"/{uxdump.exe,uxmotion.lib,uxmotion.h,README.md}
+          zip -j UxThemeMotion-theme.zip "${theme[0]}/animations-$version.json" "${theme[0]}/transitions-$version.json"
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          cat > notes.md <<EOF
+          Automated **snapshot** from the latest successful build of main. These assets are replaced on each successful main build.
+
+          - Commit [$GITHUB_SHA]($base/commit/$GITHUB_SHA)
+          - [GitHub Actions run #$GITHUB_RUN_NUMBER]($base/actions/runs/$GITHUB_RUN_ID)
+          - Theme data from $version
+
+          **SHA-256**
+
+          EOF
+          sha256sum UxThemeMotion-*.zip | sed 's/^/    /' >> notes.md
+      - name: Update snapshot tag, assets and release notes
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA"
+            exit 0
+          fi
+          title="Snapshot · ${GITHUB_SHA:0:12}"
+          if gh release view snapshot >/dev/null 2>&1; then
+            gh release upload snapshot UxThemeMotion-*.zip --clobber
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/snapshot" -f sha="$GITHUB_SHA" -F force=true --silent
+            gh release edit snapshot --prerelease --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
+          else
+            gh release create snapshot UxThemeMotion-*.zip --prerelease --title "$title" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/snapshot" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release view snapshot --json isPrerelease,assets,body | jq -e --arg sha "$GITHUB_SHA" '
+            .isPrerelease and (.body | contains($sha)) and
+            ([.assets[].name] | sort == ["UxThemeMotion-theme.zip","UxThemeMotion-windows-x64.zip"])'
