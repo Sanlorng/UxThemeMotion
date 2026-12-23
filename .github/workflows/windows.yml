@@ -1,0 +1,45 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure x64
+        run: cmake -S . -B build -A x64
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+      - name: Test exports when visual styles are available
+        shell: pwsh
+        run: |
+          Add-Type -Name Theme -Namespace CI -MemberDefinition '[System.Runtime.InteropServices.DllImport("uxtheme.dll")] public static extern bool IsThemeActive();'
+          if ([CI.Theme]::IsThemeActive()) {
+            ctest --test-dir build -C Release --output-on-failure
+            exit $LASTEXITCODE
+          }
+          Write-Warning 'Visual styles are inactive. Only checking CLI argument validation.'
+          & .\build\Release\uxdump.exe --invalid
+          if ($LASTEXITCODE -ne 2) { throw 'Unexpected CLI exit code' }
+          exit 0
+      - name: Stage distribution
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item build/Release/uxdump.exe, build/Release/uxmotion.lib, uxmotion.h, README.md -Destination dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: UxThemeMotion-windows-x64
+          path: dist/
+          if-no-files-found: error

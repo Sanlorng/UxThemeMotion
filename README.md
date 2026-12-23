@@ -75,3 +75,9 @@ C 接口为 ux_export_transitions_json(FILE *stream)。在 controls 中按 class
 ### 曲线与状态过渡的关系
 
 transitions.json 中的 transitionTimingMap 为 null，表示没有获得从控件状态对到曲线 ID 的映射。timingFunctions 是独立的主题曲线目录，不表示控件一定使用这些曲线。不要用时长、状态 ID 或数组下标推断对应关系。曲线 ID 可能不连续，也可能有多条曲线控制点相同。animations.json 中的变换则按系统返回的 dwTimingFunctionId 引用曲线。
+
+## 下载 Windows x64 构建
+
+在 [GitHub Actions](https://github.com/Sanlorng/UxThemeMotion/actions/workflows/windows.yml) 打开一次成功的运行，下载 Artifacts 下的 UxThemeMotion-windows-x64。解压后包含 uxdump.exe、uxmotion.lib、uxmotion.h 和 README.md。在解压目录运行 `.\uxdump.exe` 即可按当前用户的 Windows 主题生成两个 JSON 文件。
+
+每次推送 main、提交 PR 或手动运行工作流时，CI 会构建 x64 Release。运行环境启用了视觉样式时会执行导出测试，否则检查命令行参数处理。构建包不包含运行环境的主题数据。
