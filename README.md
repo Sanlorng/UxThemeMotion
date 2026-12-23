@@ -80,4 +80,4 @@ transitions.json 中的 transitionTimingMap 为 null，表示没有获得从控�
 
 在 [GitHub Actions](https://github.com/Sanlorng/UxThemeMotion/actions/workflows/windows.yml) 打开一次成功的运行，下载 Artifacts 下的 UxThemeMotion-windows-x64。解压后包含 uxdump.exe、uxmotion.lib、uxmotion.h 和 README.md。在解压目录运行 `.\uxdump.exe` 即可按当前用户的 Windows 主题生成两个 JSON 文件。
 
-每次推送 main、提交 PR 或手动运行工作流时，CI 会构建 x64 Release。运行环境启用了视觉样式时会执行导出测试，否则检查命令行参数处理。构建包不包含运行环境的主题数据。
+每次推送 main、提交 PR 或手动运行工作流时，CI 会构建 x64 Release。二进制包与主题数据分开上传。导出测试通过后，另一个 UxThemeMotion-theme-* 压缩包提供 animations-<系统标识>.json 和 transitions-<系统标识>.json。系统标识取自运行器的 Windows 产品名、显示版本（如有）及完整版本号（含 UBR 修订号）。托管运行器使用 Windows Server，其主题数据仅代表该环境。导出失败时不上传 JSON。

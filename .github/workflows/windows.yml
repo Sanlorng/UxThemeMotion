@@ -21,18 +21,6 @@ jobs:
         run: cmake -S . -B build -A x64
       - name: Build Release
         run: cmake --build build --config Release --parallel
-      - name: Test exports when visual styles are available
-        shell: pwsh
-        run: |
-          Add-Type -Name Theme -Namespace CI -MemberDefinition '[System.Runtime.InteropServices.DllImport("uxtheme.dll")] public static extern bool IsThemeActive();'
-          if ([CI.Theme]::IsThemeActive()) {
-            ctest --test-dir build -C Release --output-on-failure
-            exit $LASTEXITCODE
-          }
-          Write-Warning 'Visual styles are inactive. Only checking CLI argument validation.'
-          & .\build\Release\uxdump.exe --invalid
-          if ($LASTEXITCODE -ne 2) { throw 'Unexpected CLI exit code' }
-          exit 0
       - name: Stage distribution
         shell: pwsh
         run: |
@@ -42,4 +30,26 @@ jobs:
         with:
           name: UxThemeMotion-windows-x64
           path: dist/
+          if-no-files-found: error
+      - name: Export and verify theme data
+        id: theme
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          $version = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          $product = ($os.Caption -replace '^Microsoft ', '') -replace '[^a-zA-Z0-9]+', '-'
+          $tag = (@($product, $version.DisplayVersion, "$($os.Version).$($version.UBR)") | Where-Object { $_ }) -join '-'
+          Write-Host "Exporting theme for $tag"
+          ctest --test-dir build -C Release --output-on-failure
+          if ($LASTEXITCODE) { throw 'Theme export tests failed' }
+          New-Item -ItemType Directory theme | Out-Null
+          $animations = Get-Content -Raw build/test.json | ConvertFrom-Json
+          if (!$animations.animations.Count -or !$animations.timingFunctions.Count) { throw 'Missing animation data' }
+          Copy-Item build/test.json "theme/animations-$tag.json"
+          Copy-Item build/test-transitions.json "theme/transitions-$tag.json"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v7
+        with:
+          name: UxThemeMotion-theme-${{ steps.theme.outputs.tag }}
+          path: theme/*.json
           if-no-files-found: error
